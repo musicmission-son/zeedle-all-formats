@@ -225,11 +225,69 @@ fn set_start_ui_state(ui: &MainWindow, cfg: &Config) -> Option<(SongInfo, f32, f
     Some((cur_song_info, cfg.volume, cfg.progress, cfg.show_spectrum))
 }
 
+/// Set UI state for launching with a specific file (from Total Commander).
+/// Scans only the file's folder, builds the list, and selects the file.
+fn set_start_ui_state_from_file(
+    ui: &MainWindow,
+    cfg: &Config,
+    file: &std::path::Path,
+) -> Option<(SongInfo, f32, bool)> {
+    let display = ui.global::<DisplayGlobal>();
+    let app_font = utils::get_default_font_family();
+    display.set_app_font_family(app_font.into());
+
+    let song_dir = file.parent()?;
+    let song_list = utils::read_song_list(song_dir, SortKey::BySongName, true);
+    if song_list.is_empty() {
+        log::warn!("song list is empty in directory: {:?}", song_dir);
+        return None;
+    }
+
+    apply_config_to_ui(ui, cfg);
+    display.set_song_list(song_list.as_slice().into());
+
+    let mut cur_song_info = utils::read_meta_info(file).ok()?;
+    cur_song_info.id = song_list
+        .iter()
+        .find(|x| x.song_path == cur_song_info.song_path)
+        .map(|x| x.id)
+        .unwrap_or(0);
+
+    let dura = cur_song_info
+        .duration
+        .split(':')
+        .map(|x| x.parse::<f32>().unwrap_or(0.))
+        .rev()
+        .reduce(|acc, x| acc + x * 60.)
+        .unwrap_or(0.);
+
+    let playback = ui.global::<PlaybackGlobal>();
+    playback.set_duration(dura);
+    playback.set_progress(0.0);
+    playback.set_paused(false);
+    playback.set_user_listening(true);
+
+    display.set_current_song(cur_song_info.clone());
+    let cover = utils::read_album_cover(&cur_song_info.song_path);
+    let cover = match cover {
+        Some((buffer, width, height)) => {
+            let mut pixel_buffer = slint::SharedPixelBuffer::new(width, height);
+            pixel_buffer.make_mut_bytes().copy_from_slice(&buffer);
+            slint::Image::from_rgba8(pixel_buffer)
+        }
+        None => utils::get_default_album_cover(),
+    };
+    display.set_album_image(cover);
+    display.set_lyrics(utils::read_lyrics(&cur_song_info.song_path).as_slice().into());
+    playback.set_spectrum(default_spectrum().as_slice().into());
+
+    Some((cur_song_info, cfg.volume, cfg.show_spectrum))
+}
+
 fn set_start_player_state(
     player: &rodio::Player,
     cur_song_info: &SongInfo,
     volume: f32,
-    progress: f32,
     spectrum_enabled: Arc<AtomicBool>,
     fft_tx: &mpsc::SyncSender<SpectrumChunk>,
 ) {
@@ -238,9 +296,8 @@ fn set_start_player_state(
     let source = Decoder::try_from(file).expect("failed to decode audio file");
     let tap = TapSource::new(source, fft_tx.clone(), spectrum_enabled.clone());
     player.append(tap);
-    player.pause();
+    player.play();
     player.set_volume(volume);
-    player.try_seek(Duration::from_secs_f32(progress)).expect("failed to seek to given position");
 }
 
 fn start_player_backend_thread(
@@ -393,48 +450,15 @@ fn start_player_backend_thread(
                     slint::invoke_from_event_loop(move || {
                         if let Some(ui) = ui_weak.upgrade() {
                             let display = ui.global::<DisplayGlobal>();
-                            if display.get_history_index() > 0 {
-                                // 如果处在历史播放模式，则先尝试从历史记录中获取下一首
-                                log::info!("playing next from history");
-                                let history = display.get_play_history().iter().collect::<Vec<_>>();
-                                if let Some(song) = history
-                                    .iter()
-                                    .rev()
-                                    .nth((display.get_history_index() - 1) as usize)
-                                {
-                                    ui.invoke_play(song.clone(), TriggerSource::Next);
-                                } else {
-                                    log::warn!("failed to play next song in history");
-                                }
-                            } else {
-                                // 否则根据播放模式获取下一首
-                                log::info!("playing next from play mode");
-                                let playback = ui.global::<PlaybackGlobal>();
-                                let song_list: Vec<_> = display.get_song_list().iter().collect();
-                                if song_list.is_empty() {
-                                    log::warn!("song list is empty, can't play next");
-                                    return;
-                                }
-                                let mut rng = rand::rng();
-                                let next_id1 = rng.random_range(..song_list.len());
-                                let id = display.get_current_song().id as usize;
-                                let mut next_id2 = if id + 1 >= song_list.len() {
-                                    0
-                                } else {
-                                    id + 1
-                                };
-                                next_id2 = next_id2.min(song_list.len() - 1);
-                                let next_id = match playback.get_play_mode() {
-                                    PlayMode::InOrder => next_id2,
-                                    PlayMode::Random => next_id1,
-                                    PlayMode::Recursive => id,
-                                };
-                                if let Some(next_song) = song_list.get(next_id) {
-                                    let song_to_play = next_song.clone();
-                                    ui.invoke_play(song_to_play.clone(), TriggerSource::Next);
-                                } else {
-                                    log::warn!("failed to play next from play mode");
-                                }
+                            let song_list: Vec<_> = display.get_song_list().iter().collect();
+                            if song_list.is_empty() {
+                                log::warn!("song list is empty, can't play next");
+                                return;
+                            }
+                            let id = display.get_current_song().id as usize;
+                            let next_id = (id + 1) % song_list.len();
+                            if let Some(song) = song_list.get(next_id) {
+                                ui.invoke_play(song.clone(), TriggerSource::Next);
                             }
                         }
                     })
@@ -445,23 +469,15 @@ fn start_player_backend_thread(
                     slint::invoke_from_event_loop(move || {
                         if let Some(ui) = ui_weak.upgrade() {
                             let display = ui.global::<DisplayGlobal>();
-                            let cur_song = display.get_current_song();
                             let song_list: Vec<_> = display.get_song_list().iter().collect();
                             if song_list.is_empty() {
                                 log::warn!("song list is empty, can't play prev");
                                 return;
                             }
-                            let history = display.get_play_history().iter().collect::<Vec<_>>();
-                            if let Some(song) = history
-                                .iter()
-                                .rev()
-                                .nth((display.get_history_index() + 1) as usize)
-                            {
+                            let id = display.get_current_song().id as usize;
+                            let prev_id = if id == 0 { song_list.len() - 1 } else { id - 1 };
+                            if let Some(song) = song_list.get(prev_id) {
                                 ui.invoke_play(song.clone(), TriggerSource::Prev);
-                                log::info!("playing prev from history");
-                            } else {
-                                ui.invoke_play(cur_song, TriggerSource::Prev);
-                                log::info!("can't get earlier history, fall back to replay oldest history song...");
                             }
                         }
                     })
@@ -1272,6 +1288,16 @@ fn is_runtime_check_argument(mut args: impl Iterator<Item = std::ffi::OsString>)
     args.next().is_some_and(|arg| arg == "--check-runtime")
 }
 
+fn initial_file_argument(mut args: impl Iterator<Item = std::ffi::OsString>) -> Option<PathBuf> {
+    args.next(); // skip exe
+    let arg = args.next()?;
+    if arg == "--check-runtime" {
+        return None;
+    }
+    let path = PathBuf::from(arg);
+    path.is_file().then_some(path)
+}
+
 fn main() {
     if is_runtime_check_argument(std::env::args_os()) {
         return;
@@ -1306,6 +1332,7 @@ fn main() {
 
     // 初始化 UI 状态
     let cfg = Config::load();
+    let initial_file = initial_file_argument(std::env::args_os());
     let ui = MainWindow::new().expect("failed to create UI");
     let tray = match AppTray::new() {
         Ok(tray) => Some(tray),
@@ -1314,19 +1341,22 @@ fn main() {
             None
         }
     };
-    let start_state = set_start_ui_state(&ui, &cfg);
+    let start_state = if let Some(ref file) = initial_file {
+        set_start_ui_state_from_file(&ui, &cfg, file)
+    } else {
+        set_start_ui_state(&ui, &cfg)
+    };
 
     // 初始化播放器状态
     let spectrum_data = Arc::new(Mutex::new(default_spectrum()));
     let spectrum_enabled: Arc<AtomicBool>;
     let (fft_tx, fft_rx) = mpsc::sync_channel::<SpectrumChunk>(4);
-    if let Some((cur_song_info, volume, progress, show_spectrum)) = start_state {
+    if let Some((cur_song_info, volume, show_spectrum)) = start_state {
         spectrum_enabled = Arc::new(AtomicBool::new(show_spectrum));
         set_start_player_state(
             &player.lock().unwrap(),
             &cur_song_info,
             volume,
-            progress,
             spectrum_enabled.clone(),
             &fft_tx,
         );
