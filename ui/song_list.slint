@@ -648,20 +648,7 @@ export component SongListView inherits Rectangle {
     callback edit-song(SongInfo);
     callback delete-song(SongInfo);
     background: Theme.surface;
-    VerticalLayout {
-        width: 100%;
-        height: 100%;
-        SortBar {
-            ascending: root.ascending;
-            key: root.sort-key;
-            sort-items(key, ascending) => {
-                if (root.last-sort-key == key) {
-                    root.sort-songs(key, !ascending);
-                } else {
-                    root.sort-songs(key, true)
-                }
-            }
-        }
+
 
     changed current-song => {
         list.current-index = current-song.id;
@@ -676,10 +663,25 @@ export component SongListView inherits Rectangle {
             list.ensure-row-visible(list.current-index, ScrollBehavior.smooth);
         }
     }
+
+    VerticalLayout {
+        width: 100%;
+        height: 100%;
+        SortBar {
+            ascending: root.ascending;
+            key: root.sort-key;
+            sort-items(key, ascending) => {
+                if (root.last-sort-key == key) {
+                    root.sort-songs(key, !ascending);
+                } else {
+                    root.sort-songs(key, true)
+                }
+            }
+        }
         list := ListView {
             content-y <=> root.scroll-y;
 
-            property <int> current-index: -1;
+            in-out property <int> current-index: -1;
 
             for item in root.song-list: SongItem {
                 info: item;
