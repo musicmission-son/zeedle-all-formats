@@ -228,7 +228,26 @@ pub fn read_song_list(
             x.path()
                 .extension()
                 .and_then(|e| e.to_str())
-                .map(|e| matches!(e, "mp3" | "flac" | "wav" | "ogg"))
+                .map(|e| {
+                    matches!(
+                        e.to_ascii_lowercase().as_str(),
+                        "mp3"
+                            | "flac"
+                            | "wav"
+                            | "ogg"
+                            | "oga"
+                            | "m4a"
+                            | "mp4"
+                            | "aac"
+                            | "aiff"
+                            | "aif"
+                            | "caf"
+                            | "mkv"
+                            | "alac"
+                            | "mp1"
+                            | "mp2"
+                    )
+                })
                 .unwrap_or(false)
         })
         .collect::<Vec<_>>();
