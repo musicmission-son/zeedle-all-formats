@@ -9,12 +9,21 @@ jobs:
   build:
     runs-on: windows-latest
     steps:
+      - name: Enable Git long paths
+        run: git config --system core.longpaths true
+
       - uses: actions/checkout@v4
+
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: x86_64-pc-windows-msvc
+
+      - name: Install LLVM 22
+        run: choco install llvm --version=22.1.8 -y
+
       - name: Build
         run: cargo build --release
+
       - name: Upload portable exe
         uses: actions/upload-artifact@v4
         with:
