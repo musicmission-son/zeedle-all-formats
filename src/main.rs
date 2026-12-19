@@ -1342,10 +1342,10 @@ fn main() {
         }
     };
     let start_state = if let Some(ref file) = initial_file {
-        set_start_ui_state_from_file(&ui, &cfg, file)
-    } else {
-        set_start_ui_state(&ui, &cfg)
-    };
+    set_start_ui_state_from_file(&ui, &cfg, file)
+} else {
+    set_start_ui_state(&ui, &cfg).map(|(song, vol, _progress, show)| (song, vol, show))
+};
 
     // 初始化播放器状态
     let spectrum_data = Arc::new(Mutex::new(default_spectrum()));
