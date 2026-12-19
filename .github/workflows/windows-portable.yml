@@ -13,10 +13,6 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: x86_64-pc-windows-msvc
-      - name: Enable static CRT
-        run: |
-          echo '[target.x86_64-pc-windows-msvc]' >> $env:GITHUB_ENV
-          echo 'rustflags = ["-Ctarget-feature=+crt-static"]' >> $env:GITHUB_ENV
       - name: Build
         run: cargo build --release
       - name: Upload portable exe
