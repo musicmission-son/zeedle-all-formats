@@ -455,6 +455,11 @@ export component MainWindow inherits Window {
                 }
 
                 KeyBinding {
+                    keys: @keys(Escape);
+                    activated => { root.window_close(); root.focus(); }
+                }
+
+                KeyBinding {
                     keys: @keys(Space);
                     activated => { root.toggle_play(); root.focus(); }
                 }
