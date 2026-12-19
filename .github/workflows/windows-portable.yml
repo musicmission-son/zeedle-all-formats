@@ -1,0 +1,26 @@
+name: Windows Portable
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+      - name: Enable static CRT
+        run: |
+          echo '[target.x86_64-pc-windows-msvc]' >> $env:GITHUB_ENV
+          echo 'rustflags = ["-Ctarget-feature=+crt-static"]' >> $env:GITHUB_ENV
+      - name: Build
+        run: cargo build --release
+      - name: Upload portable exe
+        uses: actions/upload-artifact@v4
+        with:
+          name: zeedle-windows-portable
+          path: target/release/zeedle.exe
