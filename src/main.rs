@@ -1098,8 +1098,10 @@ fn build_progress_timer(
                 }
             }
             if player_guard.empty() && playback.get_user_listening() {
-                ui.invoke_play_next();
-            }
+    log::info!("song ended, stopping playback (no auto-next)");
+    playback.set_paused(true);
+    playback.set_user_listening(false);
+}
         }
     });
     timer
