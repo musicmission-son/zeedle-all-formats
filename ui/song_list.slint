@@ -647,22 +647,7 @@ export component SongListView inherits Rectangle {
     callback play-song(SongInfo, TriggerSource);
     callback edit-song(SongInfo);
     callback delete-song(SongInfo);
-    background: Theme.surface;
-
-
-    changed current-song => {
-        list.current-index = current-song.id;
-        if (list.current-index >= 0) {
-            list.ensure-row-visible(list.current-index, ScrollBehavior.smooth);
-        }
-    }
-
-    changed song-list => {
-        list.current-index = current-song.id;
-        if (list.current-index >= 0) {
-            list.ensure-row-visible(list.current-index, ScrollBehavior.smooth);
-        }
-    }
+    background: Theme.surface;}
 
     VerticalLayout {
         width: 100%;
@@ -692,6 +677,22 @@ export component SongListView inherits Rectangle {
                 edit-requested(info) => { root.edit-song(info); }
                 delete-requested(info) => { root.delete-song(info); }
             }
+        }
+    }
+
+
+
+    changed current-song => {
+        list.current-index = current-song.id;
+        if (list.current-index >= 0) {
+            list.ensure-row-visible(list.current-index, ScrollBehavior.smooth);
+        }
+    }
+
+    changed song-list => {
+        list.current-index = current-song.id;
+        if (list.current-index >= 0) {
+            list.ensure-row-visible(list.current-index, ScrollBehavior.smooth);
         }
     }
 }
