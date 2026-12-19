@@ -1,4 +1,4 @@
-import { Theme } from "theme.slint";
+﻿import { Theme } from "theme.slint";
 import {
     Button,
     LineEdit,
@@ -669,24 +669,14 @@ export component SongListView inherits Rectangle {
             property <int> current-index: -1;
 
             changed current-song => {
-                root.current-index = -1;
-                for i in 0..root.song-list.length {
-                    if (root.song-list[i].song-path == current-song.song-path) {
-                        root.current-index = i;
-                    }
-                }
+                root.current-index = current-song.id;
                 if (root.current-index >= 0) {
                     ensure-row-visible(root.current-index, ScrollBehavior.smooth);
                 }
             }
 
             changed song-list => {
-                root.current-index = -1;
-                for i in 0..root.song-list.length {
-                    if (root.song-list[i].song-path == current-song.song-path) {
-                        root.current-index = i;
-                    }
-                }
+                root.current-index = current-song.id;
                 if (root.current-index >= 0) {
                     ensure-row-visible(root.current-index, ScrollBehavior.smooth);
                 }
