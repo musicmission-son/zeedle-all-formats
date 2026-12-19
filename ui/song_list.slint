@@ -663,24 +663,23 @@ export component SongListView inherits Rectangle {
             }
         }
 
-        ListView {
+    changed current-song => {
+        list.current-index = current-song.id;
+        if (list.current-index >= 0) {
+            list.ensure-row-visible(list.current-index, ScrollBehavior.smooth);
+        }
+    }
+
+    changed song-list => {
+        list.current-index = current-song.id;
+        if (list.current-index >= 0) {
+            list.ensure-row-visible(list.current-index, ScrollBehavior.smooth);
+        }
+    }
+        list := ListView {
             content-y <=> root.scroll-y;
 
             property <int> current-index: -1;
-
-            changed root.current-song => {
-                root.current-index = root.current-song.id;
-                if (root.current-index >= 0) {
-                    ensure-row-visible(root.current-index, ScrollBehavior.smooth);
-                }
-            }
-
-            changed root.song-list => {
-                root.current-index = root.current-song.id;
-                if (root.current-index >= 0) {
-                    ensure-row-visible(root.current-index, ScrollBehavior.smooth);
-                }
-            }
 
             for item in root.song-list: SongItem {
                 info: item;
