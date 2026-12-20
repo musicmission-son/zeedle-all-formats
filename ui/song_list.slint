@@ -1,4 +1,4 @@
-﻿import { Theme } from "theme.slint";
+﻿﻿import { Theme } from "theme.slint";
 import {
     Button,
     LineEdit,
@@ -647,7 +647,8 @@ export component SongListView inherits Rectangle {
     callback play-song(SongInfo, TriggerSource);
     callback edit-song(SongInfo);
     callback delete-song(SongInfo);
-    background: Theme.surface;}
+    background: Theme.surface;
+}
 
     VerticalLayout {
         width: 100%;
@@ -696,3 +697,4 @@ export component SongListView inherits Rectangle {
         }
     }
 }
+
