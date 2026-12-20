@@ -1,4 +1,4 @@
-import { Theme } from "theme.slint";
+﻿import { Theme } from "theme.slint";
 import { Palette } from "std-widgets.slint";
 import { ControlPanel } from "control_panel.slint";
 import { Sidebar } from "sidebar.slint";
@@ -52,7 +52,6 @@ export global DisplayGlobal {
     in property <image> album_image;
     in property <[SongInfo]> play_history;
     in property <int> history_index: 0;
-    in-out property <string> song_dir;
     in property <styled-text> about_info;
     in-out property <SortKey> sort_key;
     in-out property <SortKey> last_sort_key;
@@ -115,14 +114,12 @@ export component MainWindow inherits Window {
     callback play_prev();
     callback change_progress(float);
     callback switch_mode(PlayMode);
-    callback refresh_song_list(string);
     callback sort_song_list(SortKey, bool);
     callback set_lang(string);
     callback change_volume(float);
     callback set_show_spectrum(bool);
     callback set_follow_system_theme(bool);
     callback set_close_to_tray(bool);
-    callback select_song_dir();
     callback search_songs(string);
     callback delete_song(SongInfo);
     callback load_song_edit_metadata(SongInfo);
@@ -397,14 +394,10 @@ export component MainWindow inherits Window {
                         SettingsPanel {
                             width: 100%;
                             height: 100%;
-                            song_dir <=> DisplayGlobal.song_dir;
                             lang <=> DisplayGlobal.lang;
                             follow_system_theme <=> DisplayGlobal.follow_system_theme;
                             close_to_tray <=> DisplayGlobal.close_to_tray;
                             show_spectrum <=> PlaybackGlobal.show_spectrum;
-                            refresh_song_list(p) => {
-                                root.refresh_song_list(p);
-                            }
                             set_lang(l) => {
                                 root.set_lang(l);
                             }
@@ -416,9 +409,6 @@ export component MainWindow inherits Window {
                             }
                             set_show_spectrum(yes) => {
                                 root.set_show_spectrum(yes);
-                            }
-                            select_song_dir => {
-                                root.select_song_dir();
                             }
                         }
                     }
@@ -622,3 +612,4 @@ export component MainWindow inherits Window {
         }
     }
 }
+
