@@ -15,7 +15,7 @@ use rayon::{
     },
     slice::ParallelSliceMut,
 };
-use rodio::{Sample, Source};
+use rodio::Source;
 use slint::{StyledText, ToSharedString};
 
 use crate::slint_types::{LyricItem, SongInfo, SortKey};
@@ -70,7 +70,7 @@ fn read_meta_info_from_memory(path: &Path) -> Result<SongInfo, LoftyError> {
 /// Read meta info from audio file `fp`, return a SongInfo
 pub fn read_meta_info(path: impl AsRef<Path>) -> Result<SongInfo, LoftyError> {
     let path = path.as_ref();
-    // M4A: lofty Р В Р вЂ¦Р В Р’Вµ Р РЋРЎвЂњР В РЎВР В Р’ВµР В Р’ВµР РЋРІР‚С™ Р РЋРІР‚РЋР В РЎвЂР РЋРІР‚С™Р В Р’В°Р РЋРІР‚С™Р РЋР Р‰ moov Р В Р вЂ  Р В РЎвЂќР В РЎвЂўР В Р вЂ¦Р РЋРІР‚В Р В Р’Вµ Р Р†Р вЂљРІР‚Сњ Р РЋР С“Р РЋРІР‚С™Р РЋР вЂљР В РЎвЂўР В РЎвЂР В РЎВ SongInfo Р В РЎвЂР В Р’В· Р В РЎвЂР В РЎВР В Р’ВµР В Р вЂ¦Р В РЎвЂ Р РЋРІР‚С›Р В Р’В°Р В РІвЂћвЂ“Р В Р’В»Р В Р’В°
+    // M4A: lofty Р В Р’В Р В РІР‚В¦Р В Р’В Р вЂ™Р’Вµ Р В Р Р‹Р РЋРІР‚СљР В Р’В Р РЋР’ВР В Р’В Р вЂ™Р’ВµР В Р’В Р вЂ™Р’ВµР В Р Р‹Р Р†Р вЂљРЎв„ў Р В Р Р‹Р Р†Р вЂљР Р‹Р В Р’В Р РЋРІР‚ВР В Р Р‹Р Р†Р вЂљРЎв„ўР В Р’В Р вЂ™Р’В°Р В Р Р‹Р Р†Р вЂљРЎв„ўР В Р Р‹Р В Р вЂ° moov Р В Р’В Р В РІР‚В  Р В Р’В Р РЋРІР‚СњР В Р’В Р РЋРІР‚СћР В Р’В Р В РІР‚В¦Р В Р Р‹Р Р†Р вЂљР’В Р В Р’В Р вЂ™Р’Вµ Р В Р вЂ Р В РІР‚С™Р Р†Р вЂљРЎСљ Р В Р Р‹Р В РЎвЂњР В Р Р‹Р Р†Р вЂљРЎв„ўР В Р Р‹Р В РІР‚С™Р В Р’В Р РЋРІР‚СћР В Р’В Р РЋРІР‚ВР В Р’В Р РЋР’В SongInfo Р В Р’В Р РЋРІР‚ВР В Р’В Р вЂ™Р’В· Р В Р’В Р РЋРІР‚ВР В Р’В Р РЋР’ВР В Р’В Р вЂ™Р’ВµР В Р’В Р В РІР‚В¦Р В Р’В Р РЋРІР‚В Р В Р Р‹Р Р†Р вЂљРЎвЂєР В Р’В Р вЂ™Р’В°Р В Р’В Р Р†РІР‚С›РІР‚вЂњР В Р’В Р вЂ™Р’В»Р В Р’В Р вЂ™Р’В°
     if path.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("m4a")) {
         let file_stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or("unknown");
         return Ok(SongInfo {
@@ -361,7 +361,7 @@ pub fn sort_song_infos(songs: &mut [SongInfo], sort_key: SortKey, ascending: boo
 }
 
 
-/// Build a normalized waveform (0.0РІР‚вЂњ1.0) from the audio file, split into `bins`.
+/// Build a normalized waveform (0.0Р Р†Р вЂљРІР‚Сљ1.0) from the audio file, split into `bins`.
 pub fn read_waveform(path: &Path, bins: usize) -> Vec<f32> {
     let file = match std::fs::File::open(path) {
         Ok(f) => f,
@@ -372,7 +372,7 @@ pub fn read_waveform(path: &Path, bins: usize) -> Vec<f32> {
         Err(_) => return vec![0.0; bins],
     };
     let channels = source.channels().get() as usize;
-    let samples: Vec<f32> = source.map(|s| s.to_sample::<f32>()).collect();
+    let samples: Vec<f32> = source.collect();
     let frames = samples.len() / channels.max(1);
     if frames == 0 {
         return vec![0.0; bins];
