@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+﻿use std::path::PathBuf;
 
 use crate::slint_types::{PlayMode, SortKey};
 
@@ -10,7 +10,6 @@ fn get_cfg_path() -> PathBuf {
 /// Used to save/recover ui state
 #[derive(Clone, Debug, serde::Deserialize, serde::Serialize)]
 pub struct Config {
-    pub song_dir: PathBuf,
     pub current_song_path: Option<PathBuf>,
     pub progress: f32,
     pub play_mode: PlayMode,
@@ -39,7 +38,6 @@ pub struct Config {
 impl Default for Config {
     fn default() -> Self {
         Self {
-            song_dir: home::home_dir().expect("no home directory found").join("Music"),
             current_song_path: None,
             progress: 0.0,
             play_mode: PlayMode::InOrder,
@@ -80,3 +78,4 @@ impl Config {
         std::fs::write(cfg_path, content).expect("failed to write config file");
     }
 }
+
