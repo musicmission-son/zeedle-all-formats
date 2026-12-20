@@ -42,46 +42,65 @@ fn open_audio_probe(path: &Path) -> Result<Probe<BufReader<File>>, LoftyError> {
     Probe::open(path)?.guess_file_type().map_err(|e| e.into())
 }
 
+fn read_meta_info_from_memory(path: &Path) -> Result<SongInfo, LoftyError> {
+    let bytes = std::fs::read(path)?;
+    let cursor = std::io::Cursor::new(bytes);
+    let probe = lofty::Probe::new(cursor).guess_file_type()?;
+    let tagged = probe.read()?;
+    let file_stem = path.file_stem().and_then(|x| x.to_str()).unwrap_or("unknown");
+    let dura = tagged.properties().duration().as_secs_f32();
+    let dura_str = format!("{:02}:{:02}", (dura as u32) / 60, (dura as u32) % 60).to_shared_string();
+    let (song_name, singer_name) = match tagged.primary_tag() {
+        Some(tag) => {
+            let name = tag.title().map(|s| s.into_owned()).unwrap_or_else(|| file_stem.to_string());
+            let artist = tag.artist().map(|s| s.into_owned()).unwrap_or_else(|| "unknown".to_string());
+            (name, artist)
+        }
+        None => (file_stem.to_string(), "unknown".to_string()),
+    };
+    Ok(SongInfo {
+        id: 0,
+        song_path: path.display().to_shared_string(),
+        song_name: song_name.into(),
+        singer: singer_name.into(),
+        duration: dura_str,
+    })
+}
 /// Read meta info from audio file `fp`, return a SongInfo
 pub fn read_meta_info(path: impl AsRef<Path>) -> Result<SongInfo, LoftyError> {
     let path = path.as_ref();
 
-    let probe = open_audio_probe(path)?;
-    match probe.read() {
+    // РЎРЅР°С‡Р°Р»Р° РїСЂРѕР±СѓРµРј РїРѕС‚РѕРєРѕРІРѕ
+    match open_audio_probe(path).and_then(|probe| probe.read().map_err(|e| e.into())) {
         Ok(tagged) => {
             let file_stem = path.file_stem().and_then(|x| x.to_str()).unwrap_or("unknown");
             let dura = tagged.properties().duration().as_secs_f32();
             let dura_str =
                 format!("{:02}:{:02}", (dura as u32) / 60, (dura as u32) % 60).to_shared_string();
-            match tagged.primary_tag() {
+            let (song_name, singer_name) = match tagged.primary_tag() {
                 Some(tag) => {
-                    let song_name = tag.title();
-                    let song_name = song_name.as_deref().unwrap_or(file_stem);
-                    let singer_name = tag.artist();
-                    let singer_name = singer_name.as_deref().unwrap_or("unknown");
-
-                    let item = SongInfo {
-                        id: 0,
-                        song_path: path.display().to_shared_string(),
-                        song_name: song_name.into(),
-                        singer: singer_name.into(),
-                        duration: dura_str,
-                    };
-                    Ok(item)
+                    let name = tag.title().map(|s| s.into_owned()).unwrap_or_else(|| file_stem.to_string());
+                    let artist = tag.artist().map(|s| s.into_owned()).unwrap_or_else(|| "unknown".to_string());
+                    (name, artist)
                 }
-                None => {
-                    let item = SongInfo {
-                        id: 0,
-                        song_path: path.display().to_shared_string(),
-                        song_name: file_stem.into(),
-                        singer: "unknown".into(),
-                        duration: dura_str,
-                    };
-                    Ok(item)
-                }
-            }
+                None => (file_stem.to_string(), "unknown".to_string()),
+            };
+            return Ok(SongInfo {
+                id: 0,
+                song_path: path.display().to_shared_string(),
+                song_name: song_name.into(),
+                singer: singer_name.into(),
+                duration: dura_str,
+            });
         }
-        Err(e) => Err(e),
+        Err(e) => {
+            let msg = e.to_string();
+            if msg.contains("moov") {
+                log::warn!("read_meta_info: {msg}, retrying from memory: {}", path.display());
+                return read_meta_info_from_memory(path);
+            }
+            return Err(e);
+        }
     }
 }
 
