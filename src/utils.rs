@@ -69,7 +69,7 @@ fn read_meta_info_from_memory(path: &Path) -> Result<SongInfo, LoftyError> {
 /// Read meta info from audio file `fp`, return a SongInfo
 pub fn read_meta_info(path: impl AsRef<Path>) -> Result<SongInfo, LoftyError> {
     let path = path.as_ref();
-    // M4A: lofty не умеет читать moov в конце — строим SongInfo из имени файла
+    // M4A: lofty РЅРµ СѓРјРµРµС‚ С‡РёС‚Р°С‚СЊ moov РІ РєРѕРЅС†Рµ вЂ” СЃС‚СЂРѕРёРј SongInfo РёР· РёРјРµРЅРё С„Р°Р№Р»Р°
     if path.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("m4a")) {
         let file_stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or("unknown");
         return Ok(SongInfo {
@@ -359,6 +359,46 @@ pub fn sort_song_infos(songs: &mut [SongInfo], sort_key: SortKey, ascending: boo
     songs.iter_mut().enumerate().for_each(|(index, song)| song.id = index as i32);
 }
 
+
+/// Build a normalized waveform (0.0–1.0) from the audio file, split into `bins`.
+pub fn read_waveform(path: &Path, bins: usize) -> Vec<f32> {
+    let file = match std::fs::File::open(path) {
+        Ok(f) => f,
+        Err(_) => return vec![0.0; bins],
+    };
+    let source = match rodio::Decoder::try_from(file) {
+        Ok(s) => s,
+        Err(_) => return vec![0.0; bins],
+    };
+    let channels = source.channels() as usize;
+    let samples: Vec<f32> = source.convert_samples::<f32>().collect();
+    let frames = samples.len() / channels.max(1);
+    if frames == 0 {
+        return vec![0.0; bins];
+    }
+    let mut out = vec![0.0f32; bins];
+    for i in 0..bins {
+        let start = i * frames / bins;
+        let end = ((i + 1) * frames / bins).min(frames);
+        let mut max = 0.0f32;
+        for f in start..end {
+            for c in 0..channels {
+                let s = samples[f * channels + c].abs();
+                if s > max {
+                    max = s;
+                }
+            }
+        }
+        out[i] = max;
+    }
+    let peak = out.iter().cloned().fold(0.0f32, f32::max);
+    if peak > 0.0 {
+        for v in &mut out {
+            *v /= peak;
+        }
+    }
+    out
+}
 /// Read lyrics from audio file `p`, return a list of LyricItem
 pub fn read_lyrics(path: impl AsRef<Path>) -> Vec<LyricItem> {
     let path = path.as_ref();
