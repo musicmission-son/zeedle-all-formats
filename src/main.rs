@@ -1,4 +1,4 @@
-#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+﻿#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 use std::{
     cell::Cell,
     path::PathBuf,
@@ -56,7 +56,6 @@ fn apply_config_to_ui(ui: &MainWindow, cfg: &Config) {
     display.set_sort_ascending(cfg.sort_ascending);
     display.set_last_sort_key(cfg.sort_key);
     display.set_lang(cfg.lang.clone().into());
-    display.set_song_dir(cfg.song_dir.to_str().expect("failed to convert Path to String").into());
     display.set_about_info(utils::get_about_info());
     display.set_follow_system_theme(cfg.follow_system_theme);
     display.set_close_to_tray(cfg.close_to_tray);
@@ -117,13 +116,21 @@ fn set_start_ui_state(ui: &MainWindow, cfg: &Config) -> Option<(SongInfo, f32, f
     let display = ui.global::<DisplayGlobal>();
     let app_font = utils::get_default_font_family();
     display.set_app_font_family(app_font.into());
-    let song_list = utils::read_song_list(&cfg.song_dir, cfg.sort_key, cfg.sort_ascending);
+    let song_dir = cfg
+        .current_song_path
+        .as_ref()
+        .and_then(|p| p.parent())
+        .map(|p| p.to_path_buf());
+    let song_list = match song_dir.as_ref() {
+        Some(dir) => utils::read_song_list(dir, cfg.sort_key, cfg.sort_ascending),
+        None => Vec::new(),
+    };
     if song_list.is_empty() {
-        log::warn!("song list is empty in directory: {:?}, keeping saved config ...", cfg.song_dir);
+        log::warn!("song list is empty (no current_song_path directory), keeping saved config ...");
         apply_config_to_ui(ui, cfg);
         return None;
     }
-    log::info!("loaded {} songs from directory: {:?}", song_list.len(), cfg.song_dir);
+    log::info!("loaded {} songs from directory: {:?}", song_list.len(), song_dir);
     apply_config_to_ui(ui, cfg);
 
     let playback = ui.global::<PlaybackGlobal>();
@@ -831,13 +838,7 @@ fn register_ui_callbacks(ui: &MainWindow, tx: mpsc::Sender<PlayerCommand>, tray_
                 .expect("failed to send switch mode command");
         });
     }
-    {
-        let tx = tx.clone();
-        ui.on_refresh_song_list(move |path| {
-            tx.send(PlayerCommand::RefreshSongList(path.as_str().into()))
-                .expect("failed to send refresh song list command");
-        });
-    }
+
     {
         let tx = tx.clone();
         ui.on_sort_song_list(move |key, ascending| {
@@ -982,22 +983,7 @@ fn register_ui_callbacks(ui: &MainWindow, tx: mpsc::Sender<PlayerCommand>, tray_
     tx.send(PlayerCommand::SetShowSpectrum(ui.global::<PlaybackGlobal>().get_show_spectrum()))
         .expect("failed to send initial show_spectrum command");
 
-    {
-        let ui_weak = ui.as_weak();
-        let tx = tx.clone();
-        ui.on_select_song_dir(move || {
-            if let Some(path) =
-                rfd::FileDialog::new().set_title("Select Music Directory").pick_folder()
-            {
-                let path_str = path.display().to_string();
-                if let Some(ui) = ui_weak.upgrade() {
-                    ui.global::<DisplayGlobal>().set_song_dir(path_str.as_str().into());
-                }
-                tx.send(PlayerCommand::RefreshSongList(path))
-                    .expect("failed to send refresh song list command");
-            }
-        });
-    }
+
 
     {
         let ui_weak = ui.as_weak();
@@ -1134,7 +1120,6 @@ fn save_ui_state(ui: &MainWindow) {
     let display = ui.global::<DisplayGlobal>();
     let playback = ui.global::<PlaybackGlobal>();
     Config::save(Config {
-        song_dir: display.get_song_dir().as_str().into(),
         current_song_path: Some(display.get_current_song().song_path.as_str().into()),
         progress: playback.get_progress(),
         play_mode: playback.get_play_mode(),
@@ -1163,15 +1148,6 @@ fn register_tray_callbacks(ui: &MainWindow, tray: &AppTray, tx: mpsc::Sender<Pla
         }
     });
 
-    let ui_weak = ui.as_weak();
-    tray.on_rescan_songs(move || {
-        if let Some(ui) = ui_weak.upgrade() {
-            let song_dir = ui.global::<DisplayGlobal>().get_song_dir();
-            if let Err(error) = tx.send(PlayerCommand::RefreshSongList(song_dir.as_str().into())) {
-                log::error!("failed to send tray rescan command: {error}");
-            }
-        }
-    });
 
     tray.on_exit_app(|| {
         slint::quit_event_loop().ok();
@@ -1365,3 +1341,4 @@ mod runtime_check_argument_tests {
         assert!(!super::is_runtime_check_argument(args));
     }
 }
+
