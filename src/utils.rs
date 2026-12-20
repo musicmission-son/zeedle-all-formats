@@ -69,8 +69,18 @@ fn read_meta_info_from_memory(path: &Path) -> Result<SongInfo, LoftyError> {
 /// Read meta info from audio file `fp`, return a SongInfo
 pub fn read_meta_info(path: impl AsRef<Path>) -> Result<SongInfo, LoftyError> {
     let path = path.as_ref();
+    // M4A: lofty не умеет читать moov в конце — строим SongInfo из имени файла
+    if path.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("m4a")) {
+        let file_stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or("unknown");
+        return Ok(SongInfo {
+            id: 0,
+            song_path: path.display().to_shared_string(),
+            song_name: file_stem.into(),
+            singer: "unknown".into(),
+            duration: "00:00".into(),
+        });
+    }
 
-    // Р РЋР Р…Р В°РЎвЂЎР В°Р В»Р В° Р С—РЎР‚Р С•Р В±РЎС“Р ВµР С Р С—Р С•РЎвЂљР С•Р С”Р С•Р Р†Р С•
     match open_audio_probe(path).and_then(|probe| probe.read().map_err(|e| e.into())) {
         Ok(tagged) => {
             let file_stem = path.file_stem().and_then(|x| x.to_str()).unwrap_or("unknown");
