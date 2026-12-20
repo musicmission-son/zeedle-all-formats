@@ -1,4 +1,4 @@
-import { Theme } from "theme.slint";
+﻿import { Theme } from "theme.slint";
 import {
     Button,
     CheckBox,
@@ -35,17 +35,14 @@ component LangButton inherits Rectangle {
 }
 
 export component SettingsPanel inherits Rectangle {
-    in-out property <string> song_dir;
     in-out property <string> lang;
     in-out property <bool> follow_system_theme;
     in-out property <bool> close_to_tray;
     in-out property <bool> show_spectrum;
-    callback refresh_song_list(string);
     callback set_lang(string);
     callback set_follow_system_theme(bool);
     callback set_close_to_tray(bool);
     callback set_show_spectrum(bool);
-    callback select_song_dir();
     background: Theme.surface;
 
     Flickable {
@@ -83,47 +80,7 @@ export component SettingsPanel inherits Rectangle {
                         background: Theme.divider;
                     }
 
-                    // Music directory
-                    VerticalLayout {
-                        spacing: 6px;
 
-                        Text {
-                            text: @tr("Music directory");
-                            font-size: 13px;
-                            color: Theme.text-secondary;
-                        }
-
-                        HorizontalLayout {
-                            spacing: 8px;
-
-                            Rectangle {
-                                border-radius: 4px;
-                                border-width: 1px;
-                                border-color: Theme.border;
-                                background: Theme.hover;
-                                horizontal-stretch: 1;
-                                clip: true;
-
-                                Text {
-                                    x: 12px;
-                                    width: parent.width - 24px;
-                                    height: 100%;
-                                    text: root.song_dir;
-                                    color: Theme.text-secondary;
-                                    font-size: 13px;
-                                    vertical-alignment: center;
-                                    overflow: elide;
-                                }
-                            }
-
-                            Button {
-                                text: @tr("Browse...");
-                                clicked => {
-                                    root.select_song_dir();
-                                }
-                            }
-                        }
-                    }
 
                     // Spectrum display
                     CheckBox {
@@ -233,3 +190,4 @@ export component SettingsPanel inherits Rectangle {
         }
     }
 }
+
