@@ -15,6 +15,7 @@ use rayon::{
     },
     slice::ParallelSliceMut,
 };
+use rodio::Source;
 use slint::{StyledText, ToSharedString};
 
 use crate::slint_types::{LyricItem, SongInfo, SortKey};
@@ -69,7 +70,7 @@ fn read_meta_info_from_memory(path: &Path) -> Result<SongInfo, LoftyError> {
 /// Read meta info from audio file `fp`, return a SongInfo
 pub fn read_meta_info(path: impl AsRef<Path>) -> Result<SongInfo, LoftyError> {
     let path = path.as_ref();
-    // M4A: lofty РЅРµ СѓРјРµРµС‚ С‡РёС‚Р°С‚СЊ moov РІ РєРѕРЅС†Рµ вЂ” СЃС‚СЂРѕРёРј SongInfo РёР· РёРјРµРЅРё С„Р°Р№Р»Р°
+    // M4A: lofty Р Р…Р Вµ РЎС“Р СР ВµР ВµРЎвЂљ РЎвЂЎР С‘РЎвЂљР В°РЎвЂљРЎРЉ moov Р Р† Р С”Р С•Р Р…РЎвЂ Р Вµ РІР‚вЂќ РЎРѓРЎвЂљРЎР‚Р С•Р С‘Р С SongInfo Р С‘Р В· Р С‘Р СР ВµР Р…Р С‘ РЎвЂћР В°Р в„–Р В»Р В°
     if path.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("m4a")) {
         let file_stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or("unknown");
         return Ok(SongInfo {
@@ -360,7 +361,7 @@ pub fn sort_song_infos(songs: &mut [SongInfo], sort_key: SortKey, ascending: boo
 }
 
 
-/// Build a normalized waveform (0.0–1.0) from the audio file, split into `bins`.
+/// Build a normalized waveform (0.0вЂ“1.0) from the audio file, split into `bins`.
 pub fn read_waveform(path: &Path, bins: usize) -> Vec<f32> {
     let file = match std::fs::File::open(path) {
         Ok(f) => f,
