@@ -1,4 +1,4 @@
-﻿#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 use std::{
     cell::Cell,
     path::PathBuf,
@@ -1211,6 +1211,50 @@ fn initial_file_argument(mut args: impl Iterator<Item = std::ffi::OsString>) -> 
     path.is_file().then_some(path)
 }
 
+#[cfg(target_os = "windows")]
+fn ensure_file_associations() {
+    use winreg::RegKey;
+    use winreg::enums::*;
+
+    let exe = match std::env::current_exe() {
+        Ok(p) => p,
+        Err(e) => { log::warn!("ensure_file_associations: cannot get exe: {e}"); return; }
+    };
+    let exe_str = exe.to_string_lossy().to_string();
+    let expected = format!("\"{}\" \"%1\"", exe_str);
+
+    let hkcu = RegKey::predef(HKEY_CURRENT_USER);
+    let classes = match hkcu.open_subkey_with_flags("Software\\Classes", KEY_READ | KEY_WRITE) {
+        Ok(k) => k,
+        Err(e) => { log::warn!("ensure_file_associations: cannot open Classes: {e}"); return; }
+    };
+
+    let cmd_path = "Zeedle.mp3\\shell\\open\\command";
+    let current = classes
+        .open_subkey_with_flags(cmd_path, KEY_READ)
+        .ok()
+        .and_then(|k| k.get_value::<String, _>("").ok());
+    if current.as_deref() == Some(expected.as_str()) {
+        return;
+    }
+
+    let exts = ["mp3","flac","wav","ogg","aif","aiff","m4a"];
+    for ext in exts {
+        let prog_id = format!("Zeedle.{ext}");
+        let base = format!("{prog_id}\\shell\\open\\command");
+        if let Ok((cmd_key, _)) = classes.create_subkey(&base) {
+            let _ = cmd_key.set_value("", &format!("\"{}\" \"%1\"", exe_str));
+        }
+        if let Ok((prog_key, _)) = classes.create_subkey(&prog_id) {
+            let _ = prog_key.set_value("", &format!("Zeedle Audio File (.{ext})"));
+        }
+        let owp = format!(".{ext}\\OpenWithProgids");
+        if let Ok((owp_key, _)) = classes.create_subkey(&owp) {
+            let _ = owp_key.set_value(&prog_id, &"");
+        }
+    }
+    log::info!("ensure_file_associations: registered Zeedle ProgIDs");
+}
 fn main() {
     if is_runtime_check_argument(std::env::args_os()) {
         return;
@@ -1223,6 +1267,8 @@ fn main() {
     }));
 
     logger::init_default_logger(None::<PathBuf>);
+    #[cfg(target_os = "windows")]
+    ensure_file_associations();
 
     let ins = single_instance::SingleInstance::new("Zeedle Music Player").unwrap();
     if !ins.is_single() {
