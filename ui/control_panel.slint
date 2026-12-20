@@ -215,7 +215,7 @@ export component ControlPanel inherits Rectangle {
                 width: max((root.width / max(root.waveform.length, 1)) - 1px, 1px);
                 height: max(v * parent.height, 1px);
                 y: (parent.height - self.height) / 2;
-                background: (idx as float) <= (root.progress / max(root.duration, 1) * root.waveform.length)
+                background: idx * 1.0 <= (root.progress / max(root.duration, 1) * root.waveform.length)
                     ? Theme.accent
                     : Theme.text-tertiary;
                 border-radius: 1px;
