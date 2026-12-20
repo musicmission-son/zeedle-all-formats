@@ -6,6 +6,7 @@ description = "Music at the speed of a blink, designed for pure simplicity\nBuil
 repository = "https://github.com/Jordan-Haidee/Zeedle"
 
 [dependencies]
+winreg = "0.52"
 dark-light = "2"
 chrono = "0.4.42"
 env_logger = "0.11.8"
