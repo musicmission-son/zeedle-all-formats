@@ -177,6 +177,7 @@ export component ControlPanel inherits Rectangle {
     in property <SongInfo> current_song;
     in property <image> album_image;
     in-out property <float> volume;
+    in property <[float]> waveform;
 
     callback change-progress(float);
     callback toggle-play();
@@ -190,6 +191,37 @@ export component ControlPanel inherits Rectangle {
     VerticalLayout {
         width: 100%;
         height: 100%;
+
+        // Waveform bar above progress slider
+        wave-area := TouchArea {
+            height: 36px;
+            width: 100%;
+            mouse-cursor: pointer;
+            clicked => {
+                if (root.duration > 0) {
+                    let p = self.mouse-x / max(self.width, 1px) * root.duration;
+                    root.change-progress(p);
+                }
+            }
+            moved => {
+                if (self.pressed && root.duration > 0) {
+                    let p = self.mouse-x / max(self.width, 1px) * root.duration;
+                    root.change-progress(p);
+                }
+            }
+
+            for v[idx] in root.waveform : Rectangle {
+                x: idx * (root.width / max(root.waveform.length, 1));
+                width: max((root.width / max(root.waveform.length, 1)) - 1px, 1px);
+                height: max(v * parent.height, 1px);
+                y: (parent.height - self.height) / 2;
+                background: (idx as float) <= (root.progress / max(root.duration, 1) * root.waveform.length)
+                    ? Theme.accent
+                    : Theme.text-tertiary;
+                border-radius: 1px;
+            }
+        }
+
         Slider {
             minimum: 0;
             maximum: root.duration;
