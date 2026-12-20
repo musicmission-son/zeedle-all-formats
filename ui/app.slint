@@ -40,6 +40,7 @@ export global PlaybackGlobal {
     in property <bool> user_listening;
     in-out property <float> volume;
     in-out property <[float]> spectrum;
+    in-out property <[float]> waveform;
     in-out property <bool> show_spectrum: true;
 }
 
@@ -291,6 +292,7 @@ export component MainWindow inherits Window {
                             current_song <=> DisplayGlobal.current_song;
                             album_image <=> DisplayGlobal.album_image;
                             volume <=> PlaybackGlobal.volume;
+                            waveform <=> PlaybackGlobal.waveform;
                             change-progress(p) => {
                                 root.change_progress(p);
                                 root.focus();
