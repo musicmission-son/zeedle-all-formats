@@ -45,7 +45,7 @@ fn open_audio_probe(path: &Path) -> Result<Probe<BufReader<File>>, LoftyError> {
 fn read_meta_info_from_memory(path: &Path) -> Result<SongInfo, LoftyError> {
     let bytes = std::fs::read(path)?;
     let cursor = std::io::Cursor::new(bytes);
-    let probe = lofty::Probe::new(cursor).guess_file_type()?;
+    let probe = Probe::new(cursor).guess_file_type()?;
     let tagged = probe.read()?;
     let file_stem = path.file_stem().and_then(|x| x.to_str()).unwrap_or("unknown");
     let dura = tagged.properties().duration().as_secs_f32();
@@ -70,7 +70,7 @@ fn read_meta_info_from_memory(path: &Path) -> Result<SongInfo, LoftyError> {
 pub fn read_meta_info(path: impl AsRef<Path>) -> Result<SongInfo, LoftyError> {
     let path = path.as_ref();
 
-    // РЎРЅР°С‡Р°Р»Р° РїСЂРѕР±СѓРµРј РїРѕС‚РѕРєРѕРІРѕ
+    // Р РЋР Р…Р В°РЎвЂЎР В°Р В»Р В° Р С—РЎР‚Р С•Р В±РЎС“Р ВµР С Р С—Р С•РЎвЂљР С•Р С”Р С•Р Р†Р С•
     match open_audio_probe(path).and_then(|probe| probe.read().map_err(|e| e.into())) {
         Ok(tagged) => {
             let file_stem = path.file_stem().and_then(|x| x.to_str()).unwrap_or("unknown");
