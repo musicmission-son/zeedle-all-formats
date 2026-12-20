@@ -85,6 +85,7 @@ fn clear_song_state(ui: &MainWindow) {
     playback.set_progress(0.0);
     playback.set_duration(0.0);
     playback.set_spectrum(default_spectrum().as_slice().into());
+    playback.set_waveform(Vec::new().as_slice().into());
     playback.set_paused(true);
     playback.set_dragging(false);
     playback.set_user_listening(false);
@@ -195,6 +196,8 @@ fn set_start_ui_state(ui: &MainWindow, cfg: &Config) -> Option<(SongInfo, f32, f
         .unwrap_or(0.);
     playback.set_duration(dura);
     display.set_current_song(cur_song_info.clone());
+    let wf = utils::read_waveform(std::path::Path::new(cur_song_info.song_path.as_str()), 200);
+    playback.set_waveform(wf.as_slice().into());
     let cover = utils::read_album_cover(&cur_song_info.song_path);
     let cover = match cover {
         Some((buffer, width, height)) => {
@@ -264,6 +267,8 @@ fn set_start_ui_state_from_file(
     playback.set_user_listening(true);
 
     display.set_current_song(cur_song_info.clone());
+    let wf = utils::read_waveform(std::path::Path::new(cur_song_info.song_path.as_str()), 200);
+    playback.set_waveform(wf.as_slice().into());
     let cover = utils::read_album_cover(&cur_song_info.song_path);
     let cover = match cover {
         Some((buffer, width, height)) => {
@@ -359,6 +364,16 @@ fn start_player_backend_thread(
                             }
 
                             display.set_current_song(song_info.clone());
+                            let wf_path = song_info.song_path.clone();
+                            let ui_weak_wf = ui_weak.clone();
+                            std::thread::spawn(move || {
+                                let wf = utils::read_waveform(std::path::Path::new(wf_path.as_str()), 200);
+                                let _ = slint::invoke_from_event_loop(move || {
+                                    if let Some(ui) = ui_weak_wf.upgrade() {
+                                        ui.global::<PlaybackGlobal>().set_waveform(wf.as_slice().into());
+                                    }
+                                });
+                            });
                             display.set_lyrics(lyrics.as_slice().into());
                             display.set_lyric_viewport_y(0.);
 
