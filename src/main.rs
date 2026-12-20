@@ -196,8 +196,18 @@ fn set_start_ui_state(ui: &MainWindow, cfg: &Config) -> Option<(SongInfo, f32, f
         .unwrap_or(0.);
     playback.set_duration(dura);
     display.set_current_song(cur_song_info.clone());
-    let wf = utils::read_waveform(std::path::Path::new(cur_song_info.song_path.as_str()), 200);
-    playback.set_waveform(wf.as_slice().into());
+    {
+        let wf_path = cur_song_info.song_path.clone();
+        let ui_weak_wf = ui.as_weak();
+        std::thread::spawn(move || {
+            let wf = utils::read_waveform(std::path::Path::new(wf_path.as_str()), 200);
+            let _ = slint::invoke_from_event_loop(move || {
+                if let Some(ui) = ui_weak_wf.upgrade() {
+                    ui.global::<PlaybackGlobal>().set_waveform(wf.as_slice().into());
+                }
+            });
+        });
+    }
     let cover = utils::read_album_cover(&cur_song_info.song_path);
     let cover = match cover {
         Some((buffer, width, height)) => {
@@ -267,8 +277,18 @@ fn set_start_ui_state_from_file(
     playback.set_user_listening(true);
 
     display.set_current_song(cur_song_info.clone());
-    let wf = utils::read_waveform(std::path::Path::new(cur_song_info.song_path.as_str()), 200);
-    playback.set_waveform(wf.as_slice().into());
+    {
+        let wf_path = cur_song_info.song_path.clone();
+        let ui_weak_wf = ui.as_weak();
+        std::thread::spawn(move || {
+            let wf = utils::read_waveform(std::path::Path::new(wf_path.as_str()), 200);
+            let _ = slint::invoke_from_event_loop(move || {
+                if let Some(ui) = ui_weak_wf.upgrade() {
+                    ui.global::<PlaybackGlobal>().set_waveform(wf.as_slice().into());
+                }
+            });
+        });
+    }
     let cover = utils::read_album_cover(&cur_song_info.song_path);
     let cover = match cover {
         Some((buffer, width, height)) => {
